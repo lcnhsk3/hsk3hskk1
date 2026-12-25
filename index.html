@@ -71,7 +71,7 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 <button id="recordBtn" class="success">● Mulai Rekam</button><button id="stopBtn" class="danger" disabled>■ Berhenti</button><button id="listenBtn" class="secondary" disabled>▶ Dengarkan Rekaman</button>
 </div>
 <audio id="playback" controls class="hidden" style="width:100%;margin-top:12px"></audio>
-<div class="field" style="margin-top:14px"><label for="transcript">Hasil ucapan / transkrip (dapat dikoreksi jika pengenalan suara tidak tersedia)</label><textarea id="transcript" rows="3" lang="zh-CN" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Hasil ucapan Mandarin akan tampil di sini. Jika kosong, ketuk kolom lalu gunakan ikon mikrofon pada keyboard Android atau ketik Hanzi."></textarea></div>
+<div class="field" style="margin-top:14px"><label for="transcript">Hasil ucapan / transkrip Mandarin (dapat dikoreksi)</label><textarea id="transcript" rows="3" lang="zh-CN" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Hasil ucapan Mandarin akan tampil di sini. Jika kosong, ketuk kolom lalu gunakan ikon mikrofon pada keyboard Android atau ketik Hanzi."></textarea></div>
 <div class="button-row"><button id="speechBtn" class="secondary">🎙️ Mulai Deteksi Ucapan Mandarin</button><button id="speechStopBtn" class="secondary" disabled>Hentikan Deteksi</button><button id="focusTranscriptBtn" class="secondary">⌨️ Isi lewat Keyboard/Dikte</button></div>
 <p id="speechSupport" class="small muted">Tips Android: deteksi otomatis browser dapat tidak tersedia. Alternatif: ketuk kolom transkrip, pilih keyboard Mandarin, lalu gunakan tombol mikrofon/dikte pada keyboard jika tersedia. Periksa dan koreksi hasilnya.</p>
 <div class="button-row"><button id="submitAnswer" disabled>Kirim Jawaban Soal Ini</button></div>
@@ -261,8 +261,9 @@ async function startRecording(){
     $("recordBtn").disabled=true;$("stopBtn").disabled=false;$("recordState").textContent="● Sedang merekam";recSeconds=0;$("recordTime").textContent="00:00";
     recTimer=setInterval(()=>{recSeconds++;$("recordTime").textContent=String(Math.floor(recSeconds/60)).padStart(2,"0")+":"+String(recSeconds%60).padStart(2,"0")},1000);
     $("speechSupport").textContent=SpeechRecognition
-      ? "Rekaman audio aktif. Untuk transkrip otomatis, tekan tombol ‘Mulai Deteksi Ucapan Mandarin’ secara terpisah. Jika tidak berjalan di Android, gunakan dikte keyboard atau ketik Hanzi."
+      ? "Rekaman audio aktif. Deteksi ucapan Mandarin juga akan dicoba secara langsung. Jika browser menolak dua fitur mikrofon sekaligus, gunakan dikte keyboard Android atau isi transkrip manual."
       : "Rekaman audio aktif. Browser ini tidak menyediakan Speech Recognition; gunakan tombol Keyboard/Dikte lalu ketuk mikrofon pada keyboard Android, atau ketik Hanzi.";
+    if(SpeechRecognition) startSpeechRecognition();
   }catch(e){alert("Mikrofon tidak dapat digunakan: "+e.message+"\nPeriksa izin situs dan gunakan HTTPS.")}
 }
 function stopSpeechRecognition(){
@@ -272,7 +273,7 @@ function stopSpeechRecognition(){
 }
 function startSpeechRecognition(){
   if(!SpeechRecognition){
-    $("speechSupport").textContent="Speech Recognition tidak didukung browser ini. Ketuk kolom transkrip lalu gunakan tombol mikrofon pada keyboard Android (dikte), atau ketik Hanzi.";
+    $("speechSupport").textContent="Browser ini tidak menyediakan pengenalan suara Mandarin otomatis. Rekaman audio tetap tersimpan, tetapi tidak dapat diubah menjadi teks oleh HTML ini. Gunakan dikte keyboard Android atau ketik/koreksi Hanzi pada kolom transkrip.";
     $("transcript").focus();return;
   }
   if(recognition){try{recognition.stop()}catch(e){} recognition=null;}
@@ -282,33 +283,38 @@ function startSpeechRecognition(){
     if(!recognitionWanted)return;
     try{
       const rec=new SpeechRecognition();recognition=rec;let sessionFinal="";
-      rec.lang="zh-CN";rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
+      // Android Chrome lebih stabil dengan sesi singkat (continuous=false),
+      // lalu memulai sesi baru setelah onend.
+      rec.lang="zh-CN";rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=3;
       recognitionDone=new Promise(resolve=>{recognitionResolve=resolve});
-      rec.onstart=()=>{$("speechSupport").textContent="Mendengarkan Mandarin… Ucapkan kalimat dengan jelas. Hasil sementara akan diperbarui; hasil akhir dapat dikoreksi.";$('speechBtn').disabled=true;$('speechStopBtn').disabled=false;};
+      rec.onstart=()=>{$("speechSupport").textContent="Mendengarkan Mandarin secara langsung… Ucapkan kalimat sekarang. Teks akan muncul jika layanan pengenalan suara tersedia.";$('speechBtn').disabled=true;$('speechStopBtn').disabled=false;};
       rec.onresult=e=>{
         let interim="", finals="";
-        for(let i=0;i<e.results.length;i++){
-          const part=e.results[i][0]?.transcript||"";
-          if(e.results[i].isFinal)finals+=part;else interim+=part;
+        for(let i=e.resultIndex||0;i<e.results.length;i++){
+          const result=e.results[i];
+          const part=result[0]?.transcript||"";
+          if(result.isFinal)finals+=part;else interim+=part;
         }
-        sessionFinal=finals;
-        // Hasil final digabungkan sekali; hasil sementara hanya ditampilkan sementara.
-        const text=(recognitionFinal+(recognitionFinal&&finals?" ":"")+finals+(interim?" "+interim:" ")).trim();
-        $("transcript").value=text;
+        if(finals)sessionFinal=(sessionFinal+" "+finals).trim();
+        const combined=[recognitionFinal,sessionFinal,interim].filter(Boolean).join(" ").trim();
+        $("transcript").value=combined;
+        if(combined) $("speechSupport").textContent="Transkrip sedang diperbarui. Periksa Hanzi yang dikenali dan koreksi bila perlu.";
       };
       rec.onerror=e=>{
         const reason=e.error||"unknown";
-        $("speechSupport").textContent="Deteksi otomatis berhenti ("+reason+"). Rekaman tetap aman. Gunakan dikte keyboard Android atau ketik/koreksi transkrip.";
-        if(["not-allowed","service-not-allowed","audio-capture"].includes(reason))recognitionWanted=false;
+        $("speechSupport").textContent="Pengenalan ucapan tidak berhasil ("+reason+"). Audio rekaman tetap aman. Coba tombol dikte pada keyboard Android atau isi transkrip secara manual.";
+        if(["not-allowed","service-not-allowed","audio-capture","language-not-supported"].includes(reason))recognitionWanted=false;
       };
       rec.onend=()=>{
         if(recognitionResolve){recognitionResolve();recognitionResolve=null;}
         if(recognition===rec)recognition=null;
-        if(recognitionWanted){recognitionFinal=(recognitionFinal+(recognitionFinal&&sessionFinal?" ":"")+sessionFinal).trim();$("transcript").value=recognitionFinal;recognitionRestartTimer=setTimeout(launch,650);}
-        else{$("speechBtn").disabled=false;$("speechStopBtn").disabled=true;}
+        recognitionFinal=[recognitionFinal,sessionFinal].filter(Boolean).join(" ").trim();
+        $("transcript").value=recognitionFinal;
+        if(recognitionWanted){recognitionRestartTimer=setTimeout(launch,350);}
+        else{$("speechBtn").disabled=false;$('speechStopBtn').disabled=true;}
       };
       rec.start();
-    }catch(err){recognition=null;recognitionWanted=false;$('speechBtn').disabled=false;$('speechStopBtn').disabled=true;$('speechSupport').textContent="Tidak dapat memulai deteksi otomatis pada browser ini. Gunakan dikte keyboard Android atau ketik transkrip. "+(err.message||"");}
+    }catch(err){recognition=null;recognitionWanted=false;$('speechBtn').disabled=false;$('speechStopBtn').disabled=true;$('speechSupport').textContent="Pengenalan otomatis tidak dapat dimulai: "+(err.message||"fitur tidak tersedia")+". Gunakan dikte keyboard Android atau ketik Hanzi.";}
   };
   launch();
 }
