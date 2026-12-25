@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2563eb">
+<title>Mandarin Speaking HSK 3 — Ujian Online</title>
+<style>
+:root{--blue:#2563eb;--navy:#172554;--cyan:#06b6d4;--green:#059669;--red:#dc2626;--amber:#d97706;--bg:#f3f7ff;--card:#fff;--ink:#172033;--muted:#64748b;--line:#dbe5f3}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#eef5ff,#f7f2ff);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+header{background:linear-gradient(115deg,#1d4ed8,#6d28d9);color:#fff;padding:22px max(18px,calc((100% - 1100px)/2));}
+header h1{margin:0;font-size:clamp(22px,4vw,32px)}header p{margin:7px 0 0;opacity:.9}
+main{max-width:1100px;margin:24px auto;padding:0 16px 40px}.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(16px,3vw,26px);box-shadow:0 10px 30px #1e3a8a0d;margin-bottom:18px}
+h2{margin:0 0 14px;color:var(--navy);font-size:21px}h3{margin:0 0 8px}.muted{color:var(--muted)}.small{font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.field{display:flex;flex-direction:column;gap:6px}label{font-weight:650;font-size:14px}input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:11px;font:inherit;background:#fff}
+button{border:0;border-radius:12px;padding:12px 17px;font:inherit;font-weight:700;cursor:pointer;background:var(--blue);color:#fff;transition:.15s}button:hover{filter:brightness(.95);transform:translateY(-1px)}button:disabled{opacity:.45;cursor:not-allowed;transform:none}.secondary{background:#e8efff;color:#1e40af}.success{background:var(--green)}.danger{background:var(--red)}.warning{background:#fff1d6;color:#92400e}.button-row{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.notice{padding:13px 15px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;line-height:1.55}.warnbox{background:#fff7ed;border-color:#fed7aa;color:#9a3412}
+.hidden{display:none!important}.topline{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.pill{display:inline-flex;align-items:center;padding:6px 10px;border-radius:999px;background:#e0e7ff;color:#3730a3;font-size:12px;font-weight:800}
+.progress{height:10px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin:12px 0}.progress>div{height:100%;background:linear-gradient(90deg,#06b6d4,#4f46e5);width:0;transition:width .2s}
+.hanzi{font-family:"FZKai-Z03","FZKaiTi","FZKai","KaiTi","STKaiti","楷体",serif;font-size:clamp(27px,5vw,40px);line-height:1.5;text-align:center;color:#172554;margin:18px 0 6px}.pinyin{text-align:center;font-size:18px;color:#64748b;margin:0 0 8px}.translation{text-align:center;color:#475569;margin-bottom:15px}
+.audio-panel{background:#f8faff;border:1px dashed #a5b4fc;border-radius:16px;padding:16px;text-align:center}
+.bigicon{font-size:30px}.metric{background:#f8faff;border:1px solid var(--line);padding:14px;border-radius:14px}.metric strong{font-size:25px;display:block;color:#1d4ed8}
+.visibility-controls{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0}.visibility-controls label{display:flex;align-items:center;gap:7px;background:#eef2ff;padding:9px 12px;border-radius:10px;font-size:13px}.visibility-controls input{width:auto;margin:0}.hidden-content{filter:blur(7px);user-select:none}.question-nav{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.qnum{padding:8px 10px;background:#eef2ff;color:#334155;border-radius:9px;font-size:13px}.qnum.done{background:#d1fae5;color:#065f46}.qnum.current{outline:2px solid #4f46e5}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{background:#f8faff}
+footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.card{border-radius:15px}main{margin-top:14px}button{flex:1 1 auto}}
+</style>
+</head>
+<body>
+<header><h1>🎙️ Mandarin Speaking Examination</h1><p>HSK 3 · 听后跟读 Listen & Repeat · 20 Soal</p></header>
+<main>
+<section id="setup" class="card">
+<h2>Identitas Peserta & Pengaturan</h2>
+<div class="grid">
+<div class="field"><label for="student">Nama siswa</label><input id="student" placeholder="Masukkan nama lengkap"></div>
+<div class="field"><label for="className">Kelas</label><input id="className" placeholder="Contoh: HSK 3A"></div>
+<div class="field"><label for="participant">Nomor peserta (opsional)</label><input id="participant" placeholder="Nomor peserta"></div>
+<div class="field"><label for="duration">Durasi ujian</label><select id="duration"><option value="30">30 menit</option><option value="45" selected>45 menit</option><option value="60">60 menit</option></select></div>
+</div>
+<div class="notice" style="margin-top:16px"><b>Petunjuk:</b> Dengarkan audio Mandarin, lalu tekan Rekam dan ulangi kalimat dengan jelas. Setiap soal memiliki satu rekaman jawaban. Anda dapat memutar ulang audio target dan mendengarkan rekaman sendiri sebelum mengirim jawaban.</div>
+<div class="notice warnbox" style="margin-top:10px"><b>Izin mikrofon:</b> Klik Mulai Ujian lalu pilih Izinkan/Allow saat browser meminta akses. Stream mikrofon akan dipertahankan selama sesi sehingga aplikasi tidak meminta izin ulang di setiap soal. Browser tetap mengatur izin; HTML tidak dapat memaksa Allow otomatis. Gunakan HTTPS atau localhost, bukan file://.</div>
+<div class="button-row"><button id="startBtn">Mulai Ujian</button><button id="micPermissionBtn" class="secondary">Aktifkan Izin Mikrofon</button><button class="secondary" id="resumeBtn">Lanjutkan Sesi Tersimpan</button><button class="secondary" id="clearBtn">Hapus Data Lokal</button></div>
+<p class="small muted">Penyimpanan: browser/perangkat ini (localStorage). Akses mikrofon dipakai ulang sepanjang ujian dan dilepas saat ujian selesai atau halaman ditutup. Rekaman audio aktif selama halaman tetap terbuka; hasil transkrip dan skor disimpan lokal.</p>
+</section>
+
+<section id="exam" class="hidden">
+<div class="card">
+<div class="topline"><span class="pill">HSK 3 · SPEAKING</span><span id="timer" class="pill">⏱ 45:00</span></div>
+<div class="topline" style="margin-top:12px"><b id="qCounter">Soal 1 dari 20</b><span id="qStatus" class="muted small">Belum dijawab</span></div>
+<div class="progress"><div id="progressBar"></div></div>
+<div id="questionNav" class="question-nav"></div>
+</div>
+<div class="card">
+<h2>听后跟读 — Dengarkan dan ulangi</h2>
+<div class="audio-panel">
+<div class="bigicon">🔊</div><div class="muted small">Audio target · Bahasa Mandarin (zh-CN)</div>
+<div class="button-row" style="justify-content:center"><button id="playBtn">▶ Putar Audio</button><button class="secondary" id="repeatBtn">↻ Putar Ulang</button></div>
+</div>
+<div class="visibility-controls" aria-label="Pengaturan tampilan petunjuk">
+<label><input type="checkbox" id="showHanzi"> Tampilkan Hanzi</label>
+<label><input type="checkbox" id="showPinyin"> Tampilkan Pinyin</label>
+<label><input type="checkbox" id="showMeaning"> Tampilkan arti</label>
+</div>
+<div class="hanzi hidden" id="targetHanzi"></div><p class="pinyin hidden" id="targetPinyin"></p><p class="translation hidden" id="targetMeaning"></p>
+<div class="notice small">Mode listening: Hanzi, pinyin, dan arti disembunyikan secara default. Aktifkan masing-masing kotak hanya jika ingin melihat petunjuk.</div>
+</div>
+<div class="card">
+<h2>🎤 Rekam Jawaban</h2>
+<div class="topline"><span id="recordState" class="pill">Siap merekam</span><span id="recordTime" class="muted small">00:00</span></div>
+<div class="button-row">
+<button id="recordBtn" class="success">● Mulai Rekam</button><button id="stopBtn" class="danger" disabled>■ Berhenti</button><button id="listenBtn" class="secondary" disabled>▶ Dengarkan Rekaman</button>
+</div>
+<audio id="playback" controls class="hidden" style="width:100%;margin-top:12px"></audio>
+<div class="field" style="margin-top:14px"><label for="transcript">Hasil ucapan / transkrip (dapat dikoreksi jika pengenalan suara tidak tersedia)</label><input id="transcript" placeholder="Transkrip Mandarin akan muncul di sini jika browser mendukung"></div>
+<p id="speechSupport" class="small muted">Pengenalan suara browser: ketersediaannya bergantung pada browser, sistem operasi, bahasa, dan koneksi internet. Tidak ada API browser yang menjamin dukungan di semua perangkat.</p>
+<div class="button-row"><button id="submitAnswer" disabled>Kirim Jawaban Soal Ini</button></div>
+</div>
+<div class="card">
+<div class="button-row"><button id="prevBtn" class="secondary">← Sebelumnya</button><button id="nextBtn">Berikutnya →</button><button id="finishBtn" class="warning">Selesaikan Ujian</button></div>
+</div>
+</section>
+
+<section id="result" class="hidden">
+<div class="card">
+<h2>📊 Laporan Hasil Speaking</h2>
+<div class="grid">
+<div class="metric"><span class="muted small">Nilai kecocokan transkrip</span><strong id="finalScore">0/100</strong></div>
+<div class="metric"><span class="muted small">Soal terkirim</span><strong id="answeredCount">0/20</strong></div>
+<div class="metric"><span class="muted small">Nama peserta</span><b id="reportName">-</b></div>
+<div class="metric"><span class="muted small">Tanggal ujian</span><b id="reportDate">-</b></div>
+</div>
+<div class="notice warnbox" style="margin-top:14px">Nilai ini merupakan estimasi kecocokan teks hasil transkripsi. Nilai tidak mengukur akurasi nada, intonasi, artikulasi, atau kelancaran secara ilmiah dan tidak boleh dianggap sebagai skor AI pronunciation assessment.</div>
+<div class="button-row"><button id="exportBtn">⬇ Unduh Laporan CSV</button><button id="printBtn" class="secondary">Cetak Laporan</button><button id="backBtn" class="secondary">Kembali ke Beranda</button></div>
+</div>
+<div class="card"><h2>Rincian per Soal</h2><div style="overflow-x:auto"><table><thead><tr><th>No.</th><th>Target Mandarin</th><th>Transkrip siswa</th><th>Kecocokan</th><th>Status</th></tr></thead><tbody id="resultRows"></tbody></table></div></div>
+</section>
+</main>
+<footer>Mandarin Speaking Examination · Hasil tersimpan pada perangkat ini</footer>
+<script>
+const questions=[
+["我每天早上七点起床。","Wǒ měitiān zǎoshang qī diǎn qǐchuáng.","Saya bangun pukul tujuh setiap pagi."],
+["今天的天气比昨天暖和。","Jīntiān de tiānqì bǐ zuótiān nuǎnhuo.","Cuaca hari ini lebih hangat daripada kemarin."],
+["我已经做完今天的作业了。","Wǒ yǐjīng zuò wán jīntiān de zuòyè le.","Saya sudah menyelesaikan pekerjaan rumah hari ini."],
+["请你再说一遍，好吗？","Qǐng nǐ zài shuō yí biàn, hǎo ma?","Tolong katakan sekali lagi, boleh?"],
+["我们坐公共汽车去学校。","Wǒmen zuò gōnggòng qìchē qù xuéxiào.","Kami naik bus umum ke sekolah."],
+["因为下雨，所以我没有出去。","Yīnwèi xiàyǔ, suǒyǐ wǒ méiyǒu chūqù.","Karena hujan, saya tidak keluar."],
+["这件衣服是我妈妈买的。","Zhè jiàn yīfu shì wǒ māma mǎi de.","Pakaian ini dibeli oleh ibu saya."],
+["我觉得学习汉语很有意思。","Wǒ juéde xuéxí Hànyǔ hěn yǒu yìsi.","Menurut saya belajar bahasa Mandarin sangat menarik."],
+["他正在房间里看电视。","Tā zhèngzài fángjiān lǐ kàn diànshì.","Dia sedang menonton televisi di kamar."],
+["从我家到学校要走十分钟。","Cóng wǒ jiā dào xuéxiào yào zǒu shí fēnzhōng.","Dari rumah saya ke sekolah perlu berjalan sepuluh menit."],
+["如果你有时间，我们一起去公园吧。","Rúguǒ nǐ yǒu shíjiān, wǒmen yìqǐ qù gōngyuán ba.","Jika kamu punya waktu, mari pergi ke taman bersama."],
+["桌子上放着一本中文书。","Zhuōzi shàng fàngzhe yì běn Zhōngwén shū.","Ada sebuah buku bahasa Mandarin terletak di atas meja."],
+["我对中国的文化很感兴趣。","Wǒ duì Zhōngguó de wénhuà hěn gǎn xìngqù.","Saya sangat tertarik pada budaya Tiongkok."],
+["虽然今天很忙，但是我很开心。","Suīrán jīntiān hěn máng, dànshì wǒ hěn kāixīn.","Walaupun hari ini sibuk, saya sangat senang."],
+["请把这个苹果放在盘子里。","Qǐng bǎ zhège píngguǒ fàng zài pánzi lǐ.","Tolong letakkan apel ini di dalam piring."],
+["我打算周末和朋友去看电影。","Wǒ dǎsuàn zhōumò hé péngyou qù kàn diànyǐng.","Saya berencana menonton film bersama teman pada akhir pekan."],
+["老师告诉我们明天要考试。","Lǎoshī gàosu wǒmen míngtiān yào kǎoshì.","Guru memberi tahu kami bahwa besok akan ujian."],
+["这家饭馆的菜又好吃又便宜。","Zhè jiā fànguǎn de cài yòu hǎochī yòu piányi.","Masakan restoran ini enak dan murah."],
+["我忘了带手机，所以不能给你打电话。","Wǒ wàng le dài shǒujī, suǒyǐ bù néng gěi nǐ dǎ diànhuà.","Saya lupa membawa ponsel, jadi tidak bisa meneleponmu."],
+["希望你每天都能进步，取得好成绩。","Xīwàng nǐ měitiān dōu néng jìnbù, qǔdé hǎo chéngjì.","Semoga kamu terus berkembang dan mendapat hasil yang baik."]
+];
+const $=id=>document.getElementById(id);
+let index=0, answers=Array(questions.length).fill(null), mediaRecorder=null, chunks=[], audioUrl=null, recognition=null, timerId=null, remaining=2700, recSeconds=0, recTimer=null, stream=null, sessionStarted=false, audioContext=null, pcmProcessor=null, pcmSource=null, pcmChunks=[];
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+function norm(s){return (s||"").toLowerCase().replace(/[，。！？、,.!?;；:：\s]/g,"").replace(/[。，！？]/g,"")}
+function similarity(a,b){a=norm(a);b=norm(b);if(!a||!b)return 0;let prev=Array(b.length+1).fill(0);for(let i=1;i<=a.length;i++){let cur=Array(b.length+1).fill(0);for(let j=1;j<=b.length;j++)cur[j]=a[i-1]===b[j-1]?prev[j-1]+1:Math.max(prev[j],cur[j-1]);prev=cur}return Math.round(100*prev[b.length]/Math.max(a.length,b.length))}
+function save(){localStorage.setItem("mandarinSpeakingHSK3",JSON.stringify({student:$("student").value,className:$("className").value,participant:$("participant").value,index,answers,remaining,started:sessionStarted}))}
+function load(){try{return JSON.parse(localStorage.getItem("mandarinSpeakingHSK3"))}catch(e){return null}}
+function getMediaDevices(){return navigator.mediaDevices||null}
+async function requestAudioStream(){
+  const md=getMediaDevices();
+  const constraints={audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}};
+  if(md&&typeof md.getUserMedia==="function") return await md.getUserMedia(constraints);
+  const legacy=navigator.getUserMedia||navigator.webkitGetUserMedia||navigator.mozGetUserMedia;
+  if(legacy) return await new Promise((resolve,reject)=>legacy.call(navigator,constraints,resolve,reject));
+  throw new Error("Browser tidak menyediakan API mikrofon. Perbarui browser dan buka halaman melalui HTTPS atau localhost.");
+}
+async function ensureMicrophone(){
+  if(stream&&stream.getAudioTracks().some(t=>t.readyState==="live")) return stream;
+  if(window.isSecureContext===false && location.hostname!=="localhost" && location.hostname!=="127.0.0.1") throw new Error("Akses mikrofon diblokir karena halaman tidak aman. Gunakan HTTPS atau localhost.");
+  stream=await requestAudioStream();
+  const track=stream.getAudioTracks()[0];
+  if(track){track.onended=()=>{stream=null;$("micPermissionBtn").disabled=false;$("micPermissionBtn").textContent="Aktifkan Izin Mikrofon";};}
+  $("micPermissionBtn").textContent="✓ Mikrofon siap digunakan";
+  $("micPermissionBtn").disabled=true;
+  return stream;
+}
+function chooseRecorderMime(){
+  if(!window.MediaRecorder||typeof MediaRecorder.isTypeSupported!=="function")return "";
+  const candidates=["audio/mp4;codecs=mp4a.40.2","audio/mp4","audio/webm;codecs=opus","audio/webm","audio/ogg;codecs=opus"];
+  return candidates.find(type=>MediaRecorder.isTypeSupported(type))||"";
+}
+function encodeWav(chunks,sampleRate){
+  const length=chunks.reduce((n,c)=>n+c.length,0),buffer=new ArrayBuffer(44+length*2),view=new DataView(buffer);
+  const write=(o,t)=>{for(let i=0;i<t.length;i++)view.setUint8(o+i,t.charCodeAt(i))};
+  write(0,"RIFF");view.setUint32(4,36+length*2,true);write(8,"WAVE");write(12,"fmt ");view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,sampleRate,true);view.setUint32(28,sampleRate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);write(36,"data");view.setUint32(40,length*2,true);
+  let offset=44;for(const chunk of chunks)for(let i=0;i<chunk.length;i++){const v=Math.max(-1,Math.min(1,chunk[i]));view.setInt16(offset,v<0?v*32768:v*32767,true);offset+=2}
+  return new Blob([buffer],{type:"audio/wav"});
+}
+async function startFallbackRecording(){
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error("Perekaman tidak didukung browser ini. Coba browser versi terbaru.");
+  audioContext=new AC();if(audioContext.state==="suspended")await audioContext.resume();
+  pcmChunks=[];pcmSource=audioContext.createMediaStreamSource(stream);pcmProcessor=audioContext.createScriptProcessor(4096,1,1);
+  pcmProcessor.onaudioprocess=e=>{if(pcmProcessor)pcmChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)))};
+  pcmSource.connect(pcmProcessor);pcmProcessor.connect(audioContext.destination);
+  mediaRecorder={state:"recording",stop:async()=>{mediaRecorder.state="inactive";if(pcmProcessor){pcmProcessor.disconnect();pcmProcessor.onaudioprocess=null;pcmProcessor=null}if(pcmSource){pcmSource.disconnect();pcmSource=null}const blob=encodeWav(pcmChunks,audioContext.sampleRate);pcmChunks=[];if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(blob);$("playback").src=audioUrl;$("playback").classList.remove("hidden");$("listenBtn").disabled=false;try{await audioContext.close()}catch(e){}audioContext=null;}};
+}
+
+async function start(resume=false){
+  const data=resume?load():null;
+  if(!resume&&!$("student").value.trim()){alert("Masukkan nama siswa terlebih dahulu.");return}
+  if(data){$("student").value=data.student||"";$("className").value=data.className||"";$("participant").value=data.participant||"";answers=data.answers||answers;index=data.index||0;remaining=data.remaining||2700}
+  else remaining=Number($("duration").value)*60;
+  try{
+    await ensureMicrophone();
+  }catch(e){
+    alert("Izin mikrofon diperlukan sebelum ujian dimulai. Pilih Allow/Izinkan pada dialog browser.\n\n"+e.message);
+    return;
+  }
+  sessionStarted=true;$("setup").classList.add("hidden");$("result").classList.add("hidden");$("exam").classList.remove("hidden");render();startTimer();
+}
+function applyVisibility(){
+  [["showHanzi","targetHanzi"],["showPinyin","targetPinyin"],["showMeaning","targetMeaning"]].forEach(([control,target])=>{
+    $(target).classList.toggle("hidden",!$(control).checked);
+  });
+}
+function render(){const q=questions[index];$("qCounter").textContent=`Soal ${index+1} dari ${questions.length}`;$("targetHanzi").textContent=q[0];$("targetPinyin").textContent=q[1];$("targetMeaning").textContent=q[2];applyVisibility();$("progressBar").style.width=((index+1)/questions.length*100)+"%";$("qStatus").textContent=answers[index]?"Sudah dikirim":"Belum dijawab";$("transcript").value=answers[index]?.transcript||"";$("submitAnswer").disabled=false;$("prevBtn").disabled=index===0;$("nextBtn").disabled=index===questions.length-1;$("listenBtn").disabled=!answers[index]?.audioBlob;$("playback").classList.add("hidden");$("recordState").textContent=answers[index]?"Jawaban tersimpan":"Siap merekam";buildNav();save()}
+function buildNav(){const n=$("questionNav");n.innerHTML="";answers.forEach((a,i)=>{const b=document.createElement("button");b.className="qnum"+(a?" done":"")+(i===index?" current":"");b.textContent=i+1;b.onclick=()=>{index=i;render()};n.appendChild(b)})}
+function speak(){if(!("speechSynthesis"in window)){alert("Browser ini tidak mendukung pemutaran suara. Gunakan audio eksternal atau browser modern.");return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(questions[index][0]);u.lang="zh-CN";u.rate=.82;u.pitch=1;speechSynthesis.speak(u)}
+async function startRecording(){
+  try{
+    await ensureMicrophone();chunks=[];
+    if(window.MediaRecorder){
+      const mime=chooseRecorderMime();
+      try{mediaRecorder=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream)}
+      catch(err){mediaRecorder=null;await startFallbackRecording()}
+      if(mediaRecorder&&mediaRecorder instanceof MediaRecorder){
+        mediaRecorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+        mediaRecorder.onerror=e=>{$("recordState").textContent="Terjadi kesalahan saat merekam";console.error(e)};
+        mediaRecorder.onstop=()=>{const type=mediaRecorder.mimeType||chunks[0]?.type||"application/octet-stream";const blob=new Blob(chunks,{type});if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(blob);$("playback").src=audioUrl;$("playback").classList.remove("hidden");$("listenBtn").disabled=false};
+        mediaRecorder.start();
+      }
+    }else await startFallbackRecording();
+    $("recordBtn").disabled=true;$("stopBtn").disabled=false;$("recordState").textContent="● Sedang merekam";recSeconds=0;$("recordTime").textContent="00:00";
+    recTimer=setInterval(()=>{recSeconds++;$("recordTime").textContent=String(Math.floor(recSeconds/60)).padStart(2,"0")+":"+String(recSeconds%60).padStart(2,"0")},1000);
+    if(SpeechRecognition){try{recognition=new SpeechRecognition();recognition.lang="zh-CN";recognition.continuous=true;recognition.interimResults=true;recognition.onresult=e=>{let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;$("transcript").value=t};recognition.onerror=()=>{};recognition.start()}catch(e){recognition=null}}
+  }catch(e){alert("Mikrofon tidak dapat digunakan: "+e.message+"\nPeriksa izin situs, pengaturan privasi perangkat, dan gunakan HTTPS.")}
+}
+function stopRecording(){if(mediaRecorder&&mediaRecorder.state!=="inactive")mediaRecorder.stop();if(recognition){try{recognition.stop()}catch(e){}}clearInterval(recTimer);$("recordBtn").disabled=false;$("stopBtn").disabled=true;$("recordState").textContent="Rekaman selesai"}
+function submit(){const transcript=$("transcript").value.trim();if(!audioUrl&&!answers[index]){if(!confirm("Belum ada rekaman suara. Kirim transkrip saja?"))return}const score=similarity(transcript,questions[index][0]);answers[index]={transcript,score,submitted:new Date().toISOString(),recorded:!!audioUrl};save();$("qStatus").textContent="Jawaban terkirim · "+score+"% kecocokan teks";buildNav();alert("Jawaban soal "+(index+1)+" tersimpan. Kecocokan transkrip: "+score+"%. Ini bukan skor nada atau pelafalan fonetik.");}
+function startTimer(){clearInterval(timerId);updateTimer();timerId=setInterval(()=>{remaining--;updateTimer();save();if(remaining<=0){clearInterval(timerId);finish()}},1000)}
+function updateTimer(){$("timer").textContent="⏱ "+String(Math.floor(remaining/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0");if(remaining<300)$("timer").style.background="#fee2e2"}
+function releaseMicrophone(){
+  if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;}
+  $("micPermissionBtn").disabled=false;
+  $("micPermissionBtn").textContent="Aktifkan Izin Mikrofon";
+}
+function finish(){if(!confirm("Selesaikan ujian dan tampilkan laporan?"))return;clearInterval(timerId);if(mediaRecorder&&mediaRecorder.state==="recording")stopRecording();releaseMicrophone();showResults()}
+function showResults(){ $("exam").classList.add("hidden");$("result").classList.remove("hidden");const done=answers.filter(Boolean);const score=done.length?Math.round(done.reduce((s,a)=>s+a.score,0)/questions.length):0;$("finalScore").textContent=score+"/100";$("answeredCount").textContent=done.length+"/20";$("reportName").textContent=$("student").value||"-";$("reportDate").textContent=new Date().toLocaleString("id-ID");const rows=$("resultRows");rows.innerHTML="";questions.forEach((q,i)=>{const a=answers[i];const tr=document.createElement("tr");[i+1,q[0],a?.transcript||"—",a?a.score+"%":"—",a?"Terkirim":"Belum dijawab"].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});rows.appendChild(tr)});save()}
+function exportCSV(){let lines=[["Nomor","Target Hanzi","Pinyin","Transkrip","Kecocokan teks","Status"],...questions.map((q,i)=>[i+1,q[0],q[1],answers[i]?.transcript||"",answers[i]?.score??"",answers[i]?"Terkirim":"Belum dijawab"])];const csv=lines.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="laporan-speaking-hsk3.csv";a.click();URL.revokeObjectURL(a.href)}
+$("micPermissionBtn").onclick=async()=>{try{
+  await ensureMicrophone();
+  $("speechSupport").textContent="Mikrofon sudah diizinkan dan stream tetap aktif untuk digunakan sepanjang sesi ujian. Browser masih dapat meminta izin kembali jika izin situs direset atau alamat/origin berubah.";
+}catch(err){alert("Izin mikrofon belum diberikan: "+err.message+"\\nPilih Allow/Izinkan pada dialog browser.");}};
+$("startBtn").onclick=()=>start(false);$("resumeBtn").onclick=()=>{const d=load();if(!d){alert("Belum ada sesi tersimpan.");return}start(true)};$("clearBtn").onclick=()=>{if(confirm("Hapus seluruh data sesi tersimpan di perangkat ini?")){localStorage.removeItem("mandarinSpeakingHSK3");alert("Data lokal dihapus.")}};
+$("showHanzi").onchange=applyVisibility;$("showPinyin").onchange=applyVisibility;$("showMeaning").onchange=applyVisibility;$("playBtn").onclick=speak;$("repeatBtn").onclick=speak;$("recordBtn").onclick=startRecording;$("stopBtn").onclick=stopRecording;$("listenBtn").onclick=()=>{if(audioUrl){$("playback").src=audioUrl;$("playback").play()}else alert("Rekaman dari sesi sebelumnya tidak tersedia setelah halaman dimuat ulang.")};$("submitAnswer").onclick=submit;$("prevBtn").onclick=()=>{if(index>0){index--;render()}};$("nextBtn").onclick=()=>{if(index<19){index++;render()}};$("finishBtn").onclick=finish;$("exportBtn").onclick=exportCSV;$("printBtn").onclick=()=>window.print();$("backBtn").onclick=()=>{if(confirm("Kembali ke beranda? Sesi tersimpan secara lokal.")){clearInterval(timerId);releaseMicrophone();$("result").classList.add("hidden");$("setup").classList.remove("hidden")}};
+window.addEventListener("beforeunload",()=>{if(stream)stream.getTracks().forEach(track=>track.stop())});
+if(!(navigator.mediaDevices?.getUserMedia||navigator.getUserMedia||navigator.webkitGetUserMedia||navigator.mozGetUserMedia)){$("speechSupport").textContent="API mikrofon tidak terdeteksi. Gunakan browser terbaru dan HTTPS/localhost."}
+else if(SpeechRecognition){$("speechSupport").textContent="Perekaman audio menggunakan MediaRecorder atau fallback WAV bila tersedia. Speech-to-text zh-CN tersedia pada browser ini; dukungannya berbeda menurut perangkat dan browser."}
+else{$("speechSupport").textContent="Perekaman audio tetap dapat digunakan bila izin mikrofon dan MediaRecorder/Web Audio tersedia. Browser ini tidak menyediakan pengenalan suara Mandarin otomatis; isi transkrip secara manual."}
+</script>
+</body></html>
