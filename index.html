@@ -121,29 +121,77 @@ const questions=[
 ];
 const $=id=>document.getElementById(id);
 let index=0, answers=Array(questions.length).fill(null), mediaRecorder=null, chunks=[], audioUrl=null, recognition=null, timerId=null, remaining=2700, recSeconds=0, recTimer=null, stream=null, sessionStarted=false, audioContext=null, pcmProcessor=null, pcmSource=null, pcmChunks=[];
+
+let currentAudioBlob=null, recognitionDone=Promise.resolve(), recognitionResolve=null;
+function openAudioDB(){
+  return new Promise((resolve,reject)=>{
+    if(!("indexedDB" in window)){reject(new Error("Penyimpanan audio tidak didukung browser ini."));return}
+    const req=indexedDB.open("MandarinSpeakingAudioDB",1);
+    req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains("recordings"))db.createObjectStore("recordings")};
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error("Gagal membuka penyimpanan audio."));
+  });
+}
+async function storeAudio(key,blob){
+  const db=await openAudioDB();
+  await new Promise((resolve,reject)=>{
+    const tx=db.transaction("recordings","readwrite");tx.objectStore("recordings").put(blob,key);
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Gagal menyimpan rekaman."));tx.onabort=()=>reject(tx.error||new Error("Penyimpanan rekaman dibatalkan."));
+  });db.close();
+}
+async function getStoredAudio(key){
+  const db=await openAudioDB();
+  const value=await new Promise((resolve,reject)=>{
+    const req=db.transaction("recordings","readonly").objectStore("recordings").get(key);
+    req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);
+  });db.close();return value;
+}
+
 const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 function norm(s){return (s||"").toLowerCase().replace(/[，。！？、,.!?;；:：\s]/g,"").replace(/[。，！？]/g,"")}
 function similarity(a,b){a=norm(a);b=norm(b);if(!a||!b)return 0;let prev=Array(b.length+1).fill(0);for(let i=1;i<=a.length;i++){let cur=Array(b.length+1).fill(0);for(let j=1;j<=b.length;j++)cur[j]=a[i-1]===b[j-1]?prev[j-1]+1:Math.max(prev[j],cur[j-1]);prev=cur}return Math.round(100*prev[b.length]/Math.max(a.length,b.length))}
 function save(){localStorage.setItem("mandarinSpeakingHSK3",JSON.stringify({student:$("student").value,className:$("className").value,participant:$("participant").value,index,answers,remaining,started:sessionStarted}))}
 function load(){try{return JSON.parse(localStorage.getItem("mandarinSpeakingHSK3"))}catch(e){return null}}
 function getMediaDevices(){return navigator.mediaDevices||null}
+function microphoneErrorMessage(err){
+  const name=err?.name||"";
+  if(name==="NotAllowedError"||name==="PermissionDeniedError"||name==="SecurityError") return "Akses mikrofon ditolak atau diblokir. Klik ikon gembok/pengaturan situs di bilah alamat, ubah Mikrofon menjadi Izinkan (Allow), lalu muat ulang. Pada iPhone/iPad, periksa Settings > Safari > Microphone dan Settings > Privacy & Security > Microphone.";
+  if(name==="NotFoundError"||name==="DevicesNotFoundError") return "Mikrofon tidak ditemukan. Periksa mikrofon bawaan atau sambungkan headset.";
+  if(name==="NotReadableError"||name==="TrackStartError") return "Mikrofon sedang dipakai aplikasi lain atau tidak dapat dibuka. Tutup aplikasi lain yang memakai mikrofon.";
+  if(name==="OverconstrainedError"||name==="ConstraintNotSatisfiedError") return "Pengaturan mikrofon tidak cocok dengan perangkat. Coba mikrofon lain atau lepaskan headset.";
+  if(name==="TypeError") return "Browser tidak dapat mengakses mikrofon dari alamat halaman ini. Gunakan HTTPS atau localhost, bukan HTTP biasa atau pratinjau dalam aplikasi.";
+  if(name==="AbortError") return "Browser membatalkan akses mikrofon. Muat ulang halaman dan coba lagi.";
+  return (err?.message||"Kesalahan tidak diketahui")+". Periksa izin mikrofon dan pengaturan privasi perangkat.";
+}
 async function requestAudioStream(){
   const md=getMediaDevices();
-  const constraints={audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}};
-  if(md&&typeof md.getUserMedia==="function") return await md.getUserMedia(constraints);
+  if(md&&typeof md.getUserMedia==="function"){
+    try{return await md.getUserMedia({audio:true})}
+    catch(firstError){
+      if(["NotAllowedError","PermissionDeniedError","SecurityError","NotFoundError","NotReadableError"].includes(firstError?.name)) throw firstError;
+      return await md.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+    }
+  }
   const legacy=navigator.getUserMedia||navigator.webkitGetUserMedia||navigator.mozGetUserMedia;
-  if(legacy) return await new Promise((resolve,reject)=>legacy.call(navigator,constraints,resolve,reject));
-  throw new Error("Browser tidak menyediakan API mikrofon. Perbarui browser dan buka halaman melalui HTTPS atau localhost.");
+  if(legacy) return await new Promise((resolve,reject)=>legacy.call(navigator,{audio:true},resolve,reject));
+  throw new Error("API mikrofon tidak tersedia. Buka halaman melalui HTTPS di Safari, Chrome, atau Edge versi terbaru. Browser dalam aplikasi atau pratinjau file dapat memblokir mikrofon.");
 }
 async function ensureMicrophone(){
   if(stream&&stream.getAudioTracks().some(t=>t.readyState==="live")) return stream;
-  if(window.isSecureContext===false && location.hostname!=="localhost" && location.hostname!=="127.0.0.1") throw new Error("Akses mikrofon diblokir karena halaman tidak aman. Gunakan HTTPS atau localhost.");
-  stream=await requestAudioStream();
-  const track=stream.getAudioTracks()[0];
-  if(track){track.onended=()=>{stream=null;$("micPermissionBtn").disabled=false;$("micPermissionBtn").textContent="Aktifkan Izin Mikrofon";};}
-  $("micPermissionBtn").textContent="✓ Mikrofon siap digunakan";
-  $("micPermissionBtn").disabled=true;
-  return stream;
+  if(window.isSecureContext===false && location.hostname!=="localhost" && location.hostname!=="127.0.0.1") throw new Error("Halaman tidak aman. Unggah file ke situs HTTPS atau jalankan melalui localhost. Mikrofon tidak dapat digunakan dari HTTP biasa.");
+  try{
+    stream=await requestAudioStream();
+    const track=stream.getAudioTracks()[0];
+    if(!track) throw new Error("Browser memberikan stream tanpa audio. Periksa mikrofon perangkat.");
+    track.onended=()=>{stream=null;$("micPermissionBtn").disabled=false;$("micPermissionBtn").textContent="Aktifkan Izin Mikrofon";};
+    $("micPermissionBtn").textContent="✓ Mikrofon siap digunakan";
+    $("micPermissionBtn").disabled=true;
+    $("speechSupport").textContent="Mikrofon aktif dan akan digunakan kembali selama ujian.";
+    return stream;
+  }catch(err){
+    const detail=microphoneErrorMessage(err);
+    $("speechSupport").textContent="Mikrofon belum aktif: "+detail;
+    const wrapped=new Error(detail);wrapped.name=err?.name||"MicrophoneError";throw wrapped;
+  }
 }
 function chooseRecorderMime(){
   if(!window.MediaRecorder||typeof MediaRecorder.isTypeSupported!=="function")return "";
@@ -163,7 +211,7 @@ async function startFallbackRecording(){
   pcmChunks=[];pcmSource=audioContext.createMediaStreamSource(stream);pcmProcessor=audioContext.createScriptProcessor(4096,1,1);
   pcmProcessor.onaudioprocess=e=>{if(pcmProcessor)pcmChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)))};
   pcmSource.connect(pcmProcessor);pcmProcessor.connect(audioContext.destination);
-  mediaRecorder={state:"recording",stop:async()=>{mediaRecorder.state="inactive";if(pcmProcessor){pcmProcessor.disconnect();pcmProcessor.onaudioprocess=null;pcmProcessor=null}if(pcmSource){pcmSource.disconnect();pcmSource=null}const blob=encodeWav(pcmChunks,audioContext.sampleRate);pcmChunks=[];if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(blob);$("playback").src=audioUrl;$("playback").classList.remove("hidden");$("listenBtn").disabled=false;try{await audioContext.close()}catch(e){}audioContext=null;}};
+  mediaRecorder={state:"recording",stop:async()=>{mediaRecorder.state="inactive";if(pcmProcessor){pcmProcessor.disconnect();pcmProcessor.onaudioprocess=null;pcmProcessor=null}if(pcmSource){pcmSource.disconnect();pcmSource=null}const blob=encodeWav(pcmChunks,audioContext.sampleRate);pcmChunks=[];currentAudioBlob=blob;if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(blob);$("playback").src=audioUrl;$("playback").classList.remove("hidden");$("listenBtn").disabled=false;try{await audioContext.close()}catch(e){}audioContext=null;}};
 }
 
 async function start(resume=false){
@@ -174,7 +222,7 @@ async function start(resume=false){
   try{
     await ensureMicrophone();
   }catch(e){
-    alert("Izin mikrofon diperlukan sebelum ujian dimulai. Pilih Allow/Izinkan pada dialog browser.\n\n"+e.message);
+    alert("MIKROFON BELUM DAPAT DIAKTIFKAN\n\n"+e.message+"\n\nJika sebelumnya memilih Block/Tolak, ubah izin Mikrofon menjadi Allow/Izinkan pada pengaturan situs, kemudian muat ulang halaman.");
     return;
   }
   sessionStarted=true;$("setup").classList.add("hidden");$("result").classList.add("hidden");$("exam").classList.remove("hidden");render();startTimer();
@@ -184,30 +232,104 @@ function applyVisibility(){
     $(target).classList.toggle("hidden",!$(control).checked);
   });
 }
-function render(){const q=questions[index];$("qCounter").textContent=`Soal ${index+1} dari ${questions.length}`;$("targetHanzi").textContent=q[0];$("targetPinyin").textContent=q[1];$("targetMeaning").textContent=q[2];applyVisibility();$("progressBar").style.width=((index+1)/questions.length*100)+"%";$("qStatus").textContent=answers[index]?"Sudah dikirim":"Belum dijawab";$("transcript").value=answers[index]?.transcript||"";$("submitAnswer").disabled=false;$("prevBtn").disabled=index===0;$("nextBtn").disabled=index===questions.length-1;$("listenBtn").disabled=!answers[index]?.audioBlob;$("playback").classList.add("hidden");$("recordState").textContent=answers[index]?"Jawaban tersimpan":"Siap merekam";buildNav();save()}
+async function render(){const q=questions[index];$("qCounter").textContent=`Soal ${index+1} dari ${questions.length}`;$("targetHanzi").textContent=q[0];$("targetPinyin").textContent=q[1];$("targetMeaning").textContent=q[2];applyVisibility();$("progressBar").style.width=((index+1)/questions.length*100)+"%";$("qStatus").textContent=answers[index]?"Sudah dikirim":"Belum dijawab";$("transcript").value=answers[index]?.transcript||"";$("submitAnswer").disabled=false;$("prevBtn").disabled=index===0;$("nextBtn").disabled=index===questions.length-1;$("listenBtn").disabled=!answers[index]?.audioBlob;$("playback").classList.add("hidden");$("recordState").textContent=answers[index]?"Jawaban tersimpan":"Siap merekam";buildNav();save();currentAudioBlob=null;if(answers[index]?.audioKey){try{const savedBlob=await getStoredAudio(answers[index].audioKey);if(savedBlob){currentAudioBlob=savedBlob;if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(savedBlob);$("playback").src=audioUrl;$("playback").classList.remove("hidden");$("listenBtn").disabled=false;$("recordState").textContent="Audio tersimpan ("+Math.round(savedBlob.size/1024)+" KB)"}}catch(e){$("recordState").textContent="Data audio tidak dapat dibaca dari penyimpanan"}}}
 function buildNav(){const n=$("questionNav");n.innerHTML="";answers.forEach((a,i)=>{const b=document.createElement("button");b.className="qnum"+(a?" done":"")+(i===index?" current":"");b.textContent=i+1;b.onclick=()=>{index=i;render()};n.appendChild(b)})}
 function speak(){if(!("speechSynthesis"in window)){alert("Browser ini tidak mendukung pemutaran suara. Gunakan audio eksternal atau browser modern.");return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(questions[index][0]);u.lang="zh-CN";u.rate=.82;u.pitch=1;speechSynthesis.speak(u)}
 async function startRecording(){
   try{
-    await ensureMicrophone();chunks=[];
+    await ensureMicrophone();chunks=[];currentAudioBlob=null;
     if(window.MediaRecorder){
       const mime=chooseRecorderMime();
       try{mediaRecorder=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream)}
       catch(err){mediaRecorder=null;await startFallbackRecording()}
-      if(mediaRecorder&&mediaRecorder instanceof MediaRecorder){
-        mediaRecorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-        mediaRecorder.onerror=e=>{$("recordState").textContent="Terjadi kesalahan saat merekam";console.error(e)};
-        mediaRecorder.onstop=()=>{const type=mediaRecorder.mimeType||chunks[0]?.type||"application/octet-stream";const blob=new Blob(chunks,{type});if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(blob);$("playback").src=audioUrl;$("playback").classList.remove("hidden");$("listenBtn").disabled=false};
-        mediaRecorder.start();
+      if(mediaRecorder&&window.MediaRecorder&&mediaRecorder instanceof MediaRecorder){
+        mediaRecorder.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data)};
+        mediaRecorder.onerror=e=>{$("recordState").textContent="Kesalahan merekam";console.error(e)};
+        mediaRecorder.onstop=()=>{
+          const type=mediaRecorder.mimeType||chunks.find(c=>c.type)?.type||"audio/webm";
+          currentAudioBlob=new Blob(chunks,{type});chunks=[];
+          if(audioUrl)URL.revokeObjectURL(audioUrl);
+          audioUrl=URL.createObjectURL(currentAudioBlob);$("playback").src=audioUrl;
+          $("playback").classList.remove("hidden");$("listenBtn").disabled=!(currentAudioBlob&&currentAudioBlob.size);
+          $("recordState").textContent=currentAudioBlob.size?"Rekaman siap disimpan":"Rekaman kosong, silakan rekam ulang";
+        };
+        // Timeslice membantu Android mengirim potongan data secara berkala.
+        mediaRecorder.start(1000);
       }
     }else await startFallbackRecording();
     $("recordBtn").disabled=true;$("stopBtn").disabled=false;$("recordState").textContent="● Sedang merekam";recSeconds=0;$("recordTime").textContent="00:00";
     recTimer=setInterval(()=>{recSeconds++;$("recordTime").textContent=String(Math.floor(recSeconds/60)).padStart(2,"0")+":"+String(recSeconds%60).padStart(2,"0")},1000);
-    if(SpeechRecognition){try{recognition=new SpeechRecognition();recognition.lang="zh-CN";recognition.continuous=true;recognition.interimResults=true;recognition.onresult=e=>{let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;$("transcript").value=t};recognition.onerror=()=>{};recognition.start()}catch(e){recognition=null}}
-  }catch(e){alert("Mikrofon tidak dapat digunakan: "+e.message+"\nPeriksa izin situs, pengaturan privasi perangkat, dan gunakan HTTPS.")}
+    if(SpeechRecognition){
+      try{
+        recognition=new SpeechRecognition();recognition.lang="zh-CN";recognition.continuous=true;recognition.interimResults=true;
+        recognition.onresult=e=>{let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;$("transcript").value=t};
+        recognition.onerror=e=>{$("speechSupport").textContent="Transkrip otomatis tidak tersedia: "+(e.error||"kesalahan pengenalan suara")+". Rekaman audio tetap dapat disimpan."};
+        recognitionDone=new Promise(resolve=>{recognitionResolve=resolve});
+        recognition.onend=()=>{if(recognitionResolve){recognitionResolve();recognitionResolve=null}};
+        recognition.start();
+      }catch(e){recognition=null;recognitionDone=Promise.resolve()}
+    }else{
+      $("speechSupport").textContent="Pengenalan suara otomatis tidak didukung browser ini. Audio tetap direkam; transkrip dapat diisi manual untuk menghitung kecocokan teks.";
+    }
+  }catch(e){alert("Mikrofon tidak dapat digunakan: "+e.message+"\nPeriksa izin situs dan gunakan HTTPS.")}
 }
-function stopRecording(){if(mediaRecorder&&mediaRecorder.state!=="inactive")mediaRecorder.stop();if(recognition){try{recognition.stop()}catch(e){}}clearInterval(recTimer);$("recordBtn").disabled=false;$("stopBtn").disabled=true;$("recordState").textContent="Rekaman selesai"}
-function submit(){const transcript=$("transcript").value.trim();if(!audioUrl&&!answers[index]){if(!confirm("Belum ada rekaman suara. Kirim transkrip saja?"))return}const score=similarity(transcript,questions[index][0]);answers[index]={transcript,score,submitted:new Date().toISOString(),recorded:!!audioUrl};save();$("qStatus").textContent="Jawaban terkirim · "+score+"% kecocokan teks";buildNav();alert("Jawaban soal "+(index+1)+" tersimpan. Kecocokan transkrip: "+score+"%. Ini bukan skor nada atau pelafalan fonetik.");}
+async function finalizeRecording(){
+  clearInterval(recTimer);
+  if(mediaRecorder&&mediaRecorder.state==="recording"){
+    if(!(window.MediaRecorder&&mediaRecorder instanceof MediaRecorder)){
+      await mediaRecorder.stop();
+    }else{
+      await new Promise(resolve=>{
+        const old=mediaRecorder.onstop;
+        mediaRecorder.onstop=()=>{try{old&&old()}finally{resolve()}};
+        try{mediaRecorder.stop()}catch(e){resolve()}
+      });
+    }
+  }
+  if(recognition){try{recognition.stop();await Promise.race([recognitionDone,new Promise(r=>setTimeout(r,1800))])}catch(e){}recognition=null}
+  $("recordBtn").disabled=false;$("stopBtn").disabled=true;
+  if(currentAudioBlob&&currentAudioBlob.size>0){
+    $("recordState").textContent="Rekaman siap disimpan ("+Math.round(currentAudioBlob.size/1024)+" KB)";
+    $("listenBtn").disabled=false;
+    return currentAudioBlob;
+  }
+  throw new Error("Data audio kosong. Pastikan Anda menekan Mulai Rekam, berbicara, lalu Hentikan Rekaman sebelum mengirim.");
+}
+async function stopRecording(){
+  try{await finalizeRecording()}catch(e){$("recordState").textContent=e.message;alert(e.message)}
+}
+async function submit(){
+  const btn=$("submitAnswer");btn.disabled=true;
+  try{
+    // Jika tombol Kirim ditekan saat perekaman berjalan, hentikan dahulu dan tunggu data final.
+    if((mediaRecorder&&mediaRecorder.state==="recording")) await finalizeRecording();
+    const transcript=$("transcript").value.trim();
+    if(!currentAudioBlob&&audioUrl){
+      // Audio yang sudah dibuat dari sesi saat ini tetap dipakai.
+      if($("playback").src&&$("playback").src.startsWith("blob:")){
+        const response=await fetch($("playback").src);currentAudioBlob=await response.blob();
+      }
+    }
+    let audioKey=null,audioBytes=0;
+    if(currentAudioBlob&&currentAudioBlob.size>0){
+      audioKey="mandarin-hsk3-q"+index;
+      await storeAudio(audioKey,currentAudioBlob);
+      audioBytes=currentAudioBlob.size;
+    }else if(!transcript){
+      alert("Belum ada rekaman suara atau transkrip. Tekan Mulai Rekam, ucapkan kalimat, tekan Hentikan Rekaman, lalu kirim.");
+      btn.disabled=false;return;
+    }
+    const score=similarity(transcript,questions[index][0]);
+    answers[index]={transcript,score,submitted:new Date().toISOString(),recorded:!!audioKey,audioKey,audioBytes};
+    save();$("qStatus").textContent=audioKey?"Audio tersimpan · "+Math.round(audioBytes/1024)+" KB · Kecocokan teks "+score+"%":"Transkrip tersimpan · Kecocokan teks "+score+"%";
+    buildNav();
+    alert(audioKey
+      ?"Jawaban soal "+(index+1)+" berhasil disimpan, termasuk rekaman audio ("+Math.round(audioBytes/1024)+" KB). Kecocokan teks: "+score+"%. Jika nilai 0%, pastikan transkrip terisi; rekaman suara tidak otomatis dinilai tanpa layanan pengenalan/penilaian suara."
+      :"Transkrip soal "+(index+1)+" tersimpan. Kecocokan teks: "+score+"%.");
+  }catch(e){
+    alert("Jawaban belum berhasil disimpan: "+e.message+"\nCoba kirim kembali. Jangan tutup halaman sebelum muncul konfirmasi berhasil.");
+  }finally{btn.disabled=false}
+}
 function startTimer(){clearInterval(timerId);updateTimer();timerId=setInterval(()=>{remaining--;updateTimer();save();if(remaining<=0){clearInterval(timerId);finish()}},1000)}
 function updateTimer(){$("timer").textContent="⏱ "+String(Math.floor(remaining/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0");if(remaining<300)$("timer").style.background="#fee2e2"}
 function releaseMicrophone(){
