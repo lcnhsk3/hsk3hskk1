@@ -71,8 +71,9 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 <button id="recordBtn" class="success">● Mulai Rekam</button><button id="stopBtn" class="danger" disabled>■ Berhenti</button><button id="listenBtn" class="secondary" disabled>▶ Dengarkan Rekaman</button>
 </div>
 <audio id="playback" controls class="hidden" style="width:100%;margin-top:12px"></audio>
-<div class="field" style="margin-top:14px"><label for="transcript">Hasil ucapan / transkrip (dapat dikoreksi jika pengenalan suara tidak tersedia)</label><input id="transcript" placeholder="Transkrip Mandarin akan muncul di sini jika browser mendukung"></div>
-<p id="speechSupport" class="small muted">Pengenalan suara browser: ketersediaannya bergantung pada browser, sistem operasi, bahasa, dan koneksi internet. Tidak ada API browser yang menjamin dukungan di semua perangkat.</p>
+<div class="field" style="margin-top:14px"><label for="transcript">Hasil ucapan / transkrip (dapat dikoreksi jika pengenalan suara tidak tersedia)</label><textarea id="transcript" rows="3" lang="zh-CN" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Hasil ucapan Mandarin akan tampil di sini. Jika kosong, ketuk kolom lalu gunakan ikon mikrofon pada keyboard Android atau ketik Hanzi."></textarea></div>
+<div class="button-row"><button id="speechBtn" class="secondary">🎙️ Mulai Deteksi Ucapan Mandarin</button><button id="speechStopBtn" class="secondary" disabled>Hentikan Deteksi</button><button id="focusTranscriptBtn" class="secondary">⌨️ Isi lewat Keyboard/Dikte</button></div>
+<p id="speechSupport" class="small muted">Tips Android: deteksi otomatis browser dapat tidak tersedia. Alternatif: ketuk kolom transkrip, pilih keyboard Mandarin, lalu gunakan tombol mikrofon/dikte pada keyboard jika tersedia. Periksa dan koreksi hasilnya.</p>
 <div class="button-row"><button id="submitAnswer" disabled>Kirim Jawaban Soal Ini</button></div>
 </div>
 <div class="card">
@@ -122,7 +123,7 @@ const questions=[
 const $=id=>document.getElementById(id);
 let index=0, answers=Array(questions.length).fill(null), mediaRecorder=null, chunks=[], audioUrl=null, recognition=null, timerId=null, remaining=2700, recSeconds=0, recTimer=null, stream=null, sessionStarted=false, audioContext=null, pcmProcessor=null, pcmSource=null, pcmChunks=[];
 
-let currentAudioBlob=null, recognitionDone=Promise.resolve(), recognitionResolve=null;
+let currentAudioBlob=null, recognitionDone=Promise.resolve(), recognitionResolve=null, recognitionWanted=false, recognitionFinal="", recognitionRestartTimer=null;
 function openAudioDB(){
   return new Promise((resolve,reject)=>{
     if(!("indexedDB" in window)){reject(new Error("Penyimpanan audio tidak didukung browser ini."));return}
@@ -232,7 +233,7 @@ function applyVisibility(){
     $(target).classList.toggle("hidden",!$(control).checked);
   });
 }
-async function render(){const q=questions[index];$("qCounter").textContent=`Soal ${index+1} dari ${questions.length}`;$("targetHanzi").textContent=q[0];$("targetPinyin").textContent=q[1];$("targetMeaning").textContent=q[2];applyVisibility();$("progressBar").style.width=((index+1)/questions.length*100)+"%";$("qStatus").textContent=answers[index]?"Sudah dikirim":"Belum dijawab";$("transcript").value=answers[index]?.transcript||"";$("submitAnswer").disabled=false;$("prevBtn").disabled=index===0;$("nextBtn").disabled=index===questions.length-1;$("listenBtn").disabled=!answers[index]?.audioBlob;$("playback").classList.add("hidden");$("recordState").textContent=answers[index]?"Jawaban tersimpan":"Siap merekam";buildNav();save();currentAudioBlob=null;if(answers[index]?.audioKey){try{const savedBlob=await getStoredAudio(answers[index].audioKey);if(savedBlob){currentAudioBlob=savedBlob;if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(savedBlob);$("playback").src=audioUrl;$("playback").classList.remove("hidden");$("listenBtn").disabled=false;$("recordState").textContent="Audio tersimpan ("+Math.round(savedBlob.size/1024)+" KB)"}}catch(e){$("recordState").textContent="Data audio tidak dapat dibaca dari penyimpanan"}}}
+async function render(){stopSpeechRecognition();$("speechBtn").disabled=false;$("speechStopBtn").disabled=true;const q=questions[index];$("qCounter").textContent=`Soal ${index+1} dari ${questions.length}`;$("targetHanzi").textContent=q[0];$("targetPinyin").textContent=q[1];$("targetMeaning").textContent=q[2];applyVisibility();$("progressBar").style.width=((index+1)/questions.length*100)+"%";$("qStatus").textContent=answers[index]?"Sudah dikirim":"Belum dijawab";$("transcript").value=answers[index]?.transcript||"";$("submitAnswer").disabled=false;$("prevBtn").disabled=index===0;$("nextBtn").disabled=index===questions.length-1;$("listenBtn").disabled=!answers[index]?.audioBlob;$("playback").classList.add("hidden");$("recordState").textContent=answers[index]?"Jawaban tersimpan":"Siap merekam";buildNav();save();currentAudioBlob=null;if(answers[index]?.audioKey){try{const savedBlob=await getStoredAudio(answers[index].audioKey);if(savedBlob){currentAudioBlob=savedBlob;if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(savedBlob);$("playback").src=audioUrl;$("playback").classList.remove("hidden");$("listenBtn").disabled=false;$("recordState").textContent="Audio tersimpan ("+Math.round(savedBlob.size/1024)+" KB)"}}catch(e){$("recordState").textContent="Data audio tidak dapat dibaca dari penyimpanan"}}}
 function buildNav(){const n=$("questionNav");n.innerHTML="";answers.forEach((a,i)=>{const b=document.createElement("button");b.className="qnum"+(a?" done":"")+(i===index?" current":"");b.textContent=i+1;b.onclick=()=>{index=i;render()};n.appendChild(b)})}
 function speak(){if(!("speechSynthesis"in window)){alert("Browser ini tidak mendukung pemutaran suara. Gunakan audio eksternal atau browser modern.");return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(questions[index][0]);u.lang="zh-CN";u.rate=.82;u.pitch=1;speechSynthesis.speak(u)}
 async function startRecording(){
@@ -259,19 +260,57 @@ async function startRecording(){
     }else await startFallbackRecording();
     $("recordBtn").disabled=true;$("stopBtn").disabled=false;$("recordState").textContent="● Sedang merekam";recSeconds=0;$("recordTime").textContent="00:00";
     recTimer=setInterval(()=>{recSeconds++;$("recordTime").textContent=String(Math.floor(recSeconds/60)).padStart(2,"0")+":"+String(recSeconds%60).padStart(2,"0")},1000);
-    if(SpeechRecognition){
-      try{
-        recognition=new SpeechRecognition();recognition.lang="zh-CN";recognition.continuous=true;recognition.interimResults=true;
-        recognition.onresult=e=>{let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;$("transcript").value=t};
-        recognition.onerror=e=>{$("speechSupport").textContent="Transkrip otomatis tidak tersedia: "+(e.error||"kesalahan pengenalan suara")+". Rekaman audio tetap dapat disimpan."};
-        recognitionDone=new Promise(resolve=>{recognitionResolve=resolve});
-        recognition.onend=()=>{if(recognitionResolve){recognitionResolve();recognitionResolve=null}};
-        recognition.start();
-      }catch(e){recognition=null;recognitionDone=Promise.resolve()}
-    }else{
-      $("speechSupport").textContent="Pengenalan suara otomatis tidak didukung browser ini. Audio tetap direkam; transkrip dapat diisi manual untuk menghitung kecocokan teks.";
-    }
+    $("speechSupport").textContent=SpeechRecognition
+      ? "Rekaman audio aktif. Untuk transkrip otomatis, tekan tombol ‘Mulai Deteksi Ucapan Mandarin’ secara terpisah. Jika tidak berjalan di Android, gunakan dikte keyboard atau ketik Hanzi."
+      : "Rekaman audio aktif. Browser ini tidak menyediakan Speech Recognition; gunakan tombol Keyboard/Dikte lalu ketuk mikrofon pada keyboard Android, atau ketik Hanzi.";
   }catch(e){alert("Mikrofon tidak dapat digunakan: "+e.message+"\nPeriksa izin situs dan gunakan HTTPS.")}
+}
+function stopSpeechRecognition(){
+  recognitionWanted=false;
+  if(recognitionRestartTimer){clearTimeout(recognitionRestartTimer);recognitionRestartTimer=null;}
+  if(recognition){try{recognition.stop()}catch(e){}}
+}
+function startSpeechRecognition(){
+  if(!SpeechRecognition){
+    $("speechSupport").textContent="Speech Recognition tidak didukung browser ini. Ketuk kolom transkrip lalu gunakan tombol mikrofon pada keyboard Android (dikte), atau ketik Hanzi.";
+    $("transcript").focus();return;
+  }
+  if(recognition){try{recognition.stop()}catch(e){} recognition=null;}
+  recognitionWanted=true;
+  recognitionFinal=$("transcript").value.trim();
+  const launch=()=>{
+    if(!recognitionWanted)return;
+    try{
+      const rec=new SpeechRecognition();recognition=rec;let sessionFinal="";
+      rec.lang="zh-CN";rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
+      recognitionDone=new Promise(resolve=>{recognitionResolve=resolve});
+      rec.onstart=()=>{$("speechSupport").textContent="Mendengarkan Mandarin… Ucapkan kalimat dengan jelas. Hasil sementara akan diperbarui; hasil akhir dapat dikoreksi.";$('speechBtn').disabled=true;$('speechStopBtn').disabled=false;};
+      rec.onresult=e=>{
+        let interim="", finals="";
+        for(let i=0;i<e.results.length;i++){
+          const part=e.results[i][0]?.transcript||"";
+          if(e.results[i].isFinal)finals+=part;else interim+=part;
+        }
+        sessionFinal=finals;
+        // Hasil final digabungkan sekali; hasil sementara hanya ditampilkan sementara.
+        const text=(recognitionFinal+(recognitionFinal&&finals?" ":"")+finals+(interim?" "+interim:" ")).trim();
+        $("transcript").value=text;
+      };
+      rec.onerror=e=>{
+        const reason=e.error||"unknown";
+        $("speechSupport").textContent="Deteksi otomatis berhenti ("+reason+"). Rekaman tetap aman. Gunakan dikte keyboard Android atau ketik/koreksi transkrip.";
+        if(["not-allowed","service-not-allowed","audio-capture"].includes(reason))recognitionWanted=false;
+      };
+      rec.onend=()=>{
+        if(recognitionResolve){recognitionResolve();recognitionResolve=null;}
+        if(recognition===rec)recognition=null;
+        if(recognitionWanted){recognitionFinal=(recognitionFinal+(recognitionFinal&&sessionFinal?" ":"")+sessionFinal).trim();$("transcript").value=recognitionFinal;recognitionRestartTimer=setTimeout(launch,650);}
+        else{$("speechBtn").disabled=false;$("speechStopBtn").disabled=true;}
+      };
+      rec.start();
+    }catch(err){recognition=null;recognitionWanted=false;$('speechBtn').disabled=false;$('speechStopBtn').disabled=true;$('speechSupport').textContent="Tidak dapat memulai deteksi otomatis pada browser ini. Gunakan dikte keyboard Android atau ketik transkrip. "+(err.message||"");}
+  };
+  launch();
 }
 async function finalizeRecording(){
   clearInterval(recTimer);
@@ -286,7 +325,7 @@ async function finalizeRecording(){
       });
     }
   }
-  if(recognition){try{recognition.stop();await Promise.race([recognitionDone,new Promise(r=>setTimeout(r,1800))])}catch(e){}recognition=null}
+  if(recognitionWanted||recognition){stopSpeechRecognition();try{await Promise.race([recognitionDone,new Promise(r=>setTimeout(r,1800))])}catch(e){}recognition=null}
   $("recordBtn").disabled=false;$("stopBtn").disabled=true;
   if(currentAudioBlob&&currentAudioBlob.size>0){
     $("recordState").textContent="Rekaman siap disimpan ("+Math.round(currentAudioBlob.size/1024)+" KB)";
@@ -303,6 +342,7 @@ async function submit(){
   try{
     // Jika tombol Kirim ditekan saat perekaman berjalan, hentikan dahulu dan tunggu data final.
     if((mediaRecorder&&mediaRecorder.state==="recording")) await finalizeRecording();
+    else if(recognitionWanted||recognition){stopSpeechRecognition();try{await Promise.race([recognitionDone,new Promise(r=>setTimeout(r,1800))])}catch(e){}}
     const transcript=$("transcript").value.trim();
     if(!currentAudioBlob&&audioUrl){
       // Audio yang sudah dibuat dari sesi saat ini tetap dipakai.
@@ -345,6 +385,7 @@ $("micPermissionBtn").onclick=async()=>{try{
   $("speechSupport").textContent="Mikrofon sudah diizinkan dan stream tetap aktif untuk digunakan sepanjang sesi ujian. Browser masih dapat meminta izin kembali jika izin situs direset atau alamat/origin berubah.";
 }catch(err){alert("Izin mikrofon belum diberikan: "+err.message+"\\nPilih Allow/Izinkan pada dialog browser.");}};
 $("startBtn").onclick=()=>start(false);$("resumeBtn").onclick=()=>{const d=load();if(!d){alert("Belum ada sesi tersimpan.");return}start(true)};$("clearBtn").onclick=()=>{if(confirm("Hapus seluruh data sesi tersimpan di perangkat ini?")){localStorage.removeItem("mandarinSpeakingHSK3");alert("Data lokal dihapus.")}};
+$("speechBtn").onclick=startSpeechRecognition;$("speechStopBtn").onclick=()=>{stopSpeechRecognition();$("speechSupport").textContent="Deteksi ucapan dihentikan. Periksa atau koreksi transkrip sebelum mengirim.";$("speechBtn").disabled=false;$("speechStopBtn").disabled=true;};$("focusTranscriptBtn").onclick=()=>{$("transcript").focus();$("speechSupport").textContent="Kolom transkrip aktif. Pada Android, ketuk ikon mikrofon di keyboard untuk mendikte; pastikan bahasa input keyboard Mandarin/Chinese bila tersedia.";};$("transcript").addEventListener("input",()=>{if(recognitionWanted)stopSpeechRecognition();});
 $("showHanzi").onchange=applyVisibility;$("showPinyin").onchange=applyVisibility;$("showMeaning").onchange=applyVisibility;$("playBtn").onclick=speak;$("repeatBtn").onclick=speak;$("recordBtn").onclick=startRecording;$("stopBtn").onclick=stopRecording;$("listenBtn").onclick=()=>{if(audioUrl){$("playback").src=audioUrl;$("playback").play()}else alert("Rekaman dari sesi sebelumnya tidak tersedia setelah halaman dimuat ulang.")};$("submitAnswer").onclick=submit;$("prevBtn").onclick=()=>{if(index>0){index--;render()}};$("nextBtn").onclick=()=>{if(index<19){index++;render()}};$("finishBtn").onclick=finish;$("exportBtn").onclick=exportCSV;$("printBtn").onclick=()=>window.print();$("backBtn").onclick=()=>{if(confirm("Kembali ke beranda? Sesi tersimpan secara lokal.")){clearInterval(timerId);releaseMicrophone();$("result").classList.add("hidden");$("setup").classList.remove("hidden")}};
 window.addEventListener("beforeunload",()=>{if(stream)stream.getTracks().forEach(track=>track.stop())});
 if(!(navigator.mediaDevices?.getUserMedia||navigator.getUserMedia||navigator.webkitGetUserMedia||navigator.mozGetUserMedia)){$("speechSupport").textContent="API mikrofon tidak terdeteksi. Gunakan browser terbaru dan HTTPS/localhost."}
